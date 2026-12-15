@@ -472,6 +472,23 @@ class Diagnosis:
     partially_redundant_info: list[ConstraintInfo] = field(default_factory=list)
     """Rich information about each partially redundant constraint."""
 
+    dependent_params: list[ParamId] = field(default_factory=list)
+    """IDs of the parameters the constraints leave free, in ID order.
+
+    A parameter not in this list is fixed by the constraints (or is a fixed
+    parameter). Geometry whose parameters are all absent from it is fully
+    constrained, even while the rest of the sketch is not. FreeCAD uses this
+    to show fully constrained geometry in its own colour. Get a point's
+    parameters with :meth:`Sketch.get_point_param_ids`.
+    """
+
+    dependent_param_groups: list[list[ParamId]] = field(default_factory=list)
+    """The free parameters grouped by the degree of freedom they share.
+
+    One group per remaining degree of freedom (``len(...) == dof``): moving
+    along that freedom changes the parameters of its group together.
+    """
+
     @property
     def is_fully_constrained(self) -> bool:
         """True if the system has zero degrees of freedom and no conflicts."""
@@ -2354,6 +2371,8 @@ class Sketch:
         - ``conflicting``: Over-constraining constraint tags.
         - ``redundant``: Redundant constraint tags.
         - ``partially_redundant``: Partially redundant constraint tags.
+        - ``dependent_params``: IDs of the parameters still free, so callers
+          can tell which geometry is fully constrained.
         - Convenience properties: ``is_fully_constrained``,
           ``is_under_constrained``, ``is_over_constrained``.
 
@@ -2386,6 +2405,8 @@ class Sketch:
             partially_redundant_info=[
                 self._constraints[t] for t in partially_redundant_tags if t in self._constraints
             ],
+            dependent_params=[ParamId(p) for p in r.dependent_params],
+            dependent_param_groups=[[ParamId(p) for p in g] for g in r.dependent_param_groups],
         )
 
     def dof(self) -> int:

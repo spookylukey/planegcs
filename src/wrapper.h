@@ -6,6 +6,7 @@
 #include "planegcs/Constraints.h"
 #include "param_arena.h"
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -484,6 +485,8 @@ public:
         std::vector<int> conflicting;     // tags of conflicting (over-constraining) constraints
         std::vector<int> redundant;       // tags of redundant constraints
         std::vector<int> partially_redundant; // tags of partially redundant constraints
+        std::vector<int> dependent_params;    // IDs of parameters the constraints leave free
+        std::vector<std::vector<int>> dependent_param_groups; // one group per degree of freedom
     };
 
     int dof() {
@@ -510,6 +513,40 @@ public:
 
         system_.getPartiallyRedundant(tags);
         result.partially_redundant.assign(tags.begin(), tags.end());
+
+        // The solver reports free parameters as pointers; map them back to IDs.
+        std::map<const double*, int> ids;
+        for (const auto& [id, idx] : param_index_) {
+            ids[params_.ptr(idx)] = id;
+        }
+        GCS::VEC_pD dependent;
+        system_.getDependentParams(dependent);
+        for (const double* p : dependent) {
+            auto it = ids.find(p);
+            if (it != ids.end()) {
+                result.dependent_params.push_back(it->second);
+            }
+        }
+        // A parameter can belong to several groups: list each one once, in ID order.
+        std::sort(result.dependent_params.begin(), result.dependent_params.end());
+        result.dependent_params.erase(
+            std::unique(result.dependent_params.begin(), result.dependent_params.end()),
+            result.dependent_params.end());
+
+        std::vector<GCS::VEC_pD> groups;
+        system_.getDependentParamsGroups(groups);
+        for (const auto& group : groups) {
+            std::vector<int> group_ids;
+            for (const double* p : group) {
+                auto it = ids.find(p);
+                // The solver can list a group's pivot parameter twice.
+                if (it != ids.end()
+                    && std::find(group_ids.begin(), group_ids.end(), it->second) == group_ids.end()) {
+                    group_ids.push_back(it->second);
+                }
+            }
+            result.dependent_param_groups.push_back(group_ids);
+        }
 
         return result;
     }
