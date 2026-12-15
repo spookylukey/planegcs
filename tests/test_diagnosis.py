@@ -267,3 +267,47 @@ def test_constraint_info_isinstance():
         assert isinstance(ci.type_name, str)
         assert isinstance(ci.entities, tuple)
         assert isinstance(ci.driving, bool)
+
+
+def test_dependent_params_empty_when_fully_constrained():
+    """Nothing is free in a fully constrained system."""
+    s = Sketch()
+    p1 = s.add_fixed_point(0, 0)
+    p2 = s.add_fixed_point(5, 0)
+    s.add_line(p1, p2)
+
+    diag = s.diagnose()
+    assert diag.dependent_params == []
+    assert diag.dependent_param_groups == []
+
+
+def test_dependent_params_name_the_free_parameters():
+    """A horizontal line from a fixed point: only its end's x is free."""
+    s = Sketch()
+    p1 = s.add_fixed_point(0, 0)
+    p2 = s.add_point(5, 1)
+    line = s.add_line(p1, p2)
+    s.horizontal(line)
+
+    x2, y2 = s.get_point_param_ids(p2)
+    diag = s.diagnose()
+    assert diag.dof == 1
+    assert diag.dependent_params == [x2]
+    assert diag.dependent_param_groups == [[x2]]
+    assert y2 not in diag.dependent_params
+
+
+def test_dependent_params_tell_constrained_geometry_apart():
+    """One point fully constrained, another free, in the same sketch."""
+    s = Sketch()
+    origin = s.add_fixed_point(0, 0)
+    held = s.add_point(3, 4)
+    free = s.add_point(7, 1)
+    s.coincident(held, origin)
+
+    diag = s.diagnose()
+    assert diag.dof == 2
+    for param in s.get_point_param_ids(held):
+        assert param not in diag.dependent_params
+    assert sorted(diag.dependent_params) == sorted(s.get_point_param_ids(free))
+    assert len(diag.dependent_param_groups) == diag.dof

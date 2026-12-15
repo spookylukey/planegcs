@@ -57,6 +57,10 @@ PYBIND11_MODULE(_planegcs, m) {
                       "Tags of redundant constraints.")
         .def_readonly("partially_redundant", &SketchSolver::DiagnosisResult::partially_redundant,
                       "Tags of partially redundant constraints.")
+        .def_readonly("dependent_params", &SketchSolver::DiagnosisResult::dependent_params,
+                      "IDs of the parameters the constraints leave free, in ID order.")
+        .def_readonly("dependent_param_groups", &SketchSolver::DiagnosisResult::dependent_param_groups,
+                      "Parameter IDs per remaining degree of freedom.")
     ;
 
     // SketchSolver class

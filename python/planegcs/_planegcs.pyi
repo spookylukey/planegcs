@@ -135,6 +135,16 @@ class DiagnosisResult:
         Tags of conflicting (over-constraining) constraints.
         """
     @property
+    def dependent_param_groups(self) -> list[list[int]]:
+        """
+        Parameter IDs per remaining degree of freedom.
+        """
+    @property
+    def dependent_params(self) -> list[int]:
+        """
+        IDs of the parameters the constraints leave free, in ID order.
+        """
+    @property
     def dof(self) -> int:
         """
         Degrees of freedom. 0 = fully constrained, >0 = under-constrained.
